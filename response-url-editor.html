@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Response URL Editor</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,340;9..144,420;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: 'Fraunces', Georgia, serif;
+    font-optical-sizing: auto;
+    font-weight: 420;
+    line-height: 1.5;
+  }
+
+  .app-shell {
+    min-height: 100vh;
+    background: var(--paper);
+    color: var(--ink);
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+
+  .app-shell[data-theme="antique"] {
+    --paper: #f2ede1;
+    --paper-raised: #faf8f2;
+    --ink: #211e1a;
+    --ink-soft: #6b665b;
+    --accent: #1f6f63;
+    --accent-dark: #165047;
+    --accent-soft: #e1ece9;
+    --rust: #b5532b;
+    --rust-soft: #f6e7df;
+    --border: #ddd4c2;
+    --border-strong: #c7bba4;
+  }
+
+  .app-shell[data-theme="light"] {
+    --paper: #ffffff;
+    --paper-raised: #fbfbfa;
+    --ink: #1b1f23;
+    --ink-soft: #626a73;
+    --accent: #1f6f63;
+    --accent-dark: #155349;
+    --accent-soft: #e4f1ee;
+    --rust: #b5502a;
+    --rust-soft: #fceee7;
+    --border: #e3e2dd;
+    --border-strong: #cfcdc5;
+  }
+
+  .app-shell[data-theme="dark"] {
+    --paper: #181a1c;
+    --paper-raised: #212426;
+    --ink: #ece8e0;
+    --ink-soft: #9a9388;
+    --accent: #57b8a7;
+    --accent-dark: #79cabb;
+    --accent-soft: rgba(87, 184, 167, 0.18);
+    --rust: #e08a63;
+    --rust-soft: rgba(224, 138, 99, 0.18);
+    --border: #34383b;
+    --border-strong: #474c50;
+  }
+
+  .app {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 28px 80px;
+  }
+
+  .app-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+
+  .app-header h1 {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 34px;
+    letter-spacing: -0.01em;
+    margin: 0 0 4px;
+  }
+
+  .app-header .subtitle {
+    color: var(--ink-soft);
+    font-size: 15px;
+    margin: 0;
+  }
+
+  .header-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .theme-switcher {
+    display: flex;
+    gap: 4px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 4px;
+    background: var(--paper-raised);
+  }
+
+  .help-link {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 0 6px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .help-link:hover { color: var(--accent-dark); }
+
+  .sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 18, 14, 0.4);
+    z-index: 100;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .sidebar {
+    width: min(440px, 92vw);
+    height: 100%;
+    background: var(--paper-raised);
+    border-left: 1px solid var(--border);
+    box-shadow: -16px 0 36px rgba(0, 0, 0, 0.2);
+    display: flex;
+    flex-direction: column;
+    animation: sidebar-slide-in 0.2s ease-out;
+  }
+
+  @keyframes sidebar-slide-in {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  .sidebar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 26px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .sidebar-head h2 {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 22px;
+    margin: 0;
+    letter-spacing: -0.005em;
+  }
+
+  .sidebar-close {
+    background: none;
+    border: none;
+    color: var(--ink-soft);
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 10px;
+    border-radius: 4px;
+  }
+  .sidebar-close:hover { color: var(--ink); background: var(--accent-soft); }
+
+  .sidebar-body {
+    padding: 18px 26px 36px;
+    overflow-y: auto;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--ink);
+  }
+
+  .sidebar-body h3 {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 15px;
+    margin: 22px 0 8px;
+    color: var(--accent-dark);
+  }
+  .sidebar-body h3:first-child { margin-top: 0; }
+
+  .sidebar-body p {
+    margin: 0 0 4px;
+  }
+
+  .sidebar-body code {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.84em;
+    background: var(--accent-soft);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+
+  .theme-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 7px 15px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .theme-btn:hover { color: var(--ink); }
+  .theme-btn.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .card {
+    background: var(--paper-raised);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 22px 24px;
+    margin-bottom: 22px;
+  }
+
+  .field-label, .pane-label {
+    display: block;
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-soft);
+    margin-bottom: 10px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .section-head h2 {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 21px;
+    margin: 0;
+    letter-spacing: -0.005em;
+  }
+
+  textarea, input[type="text"] {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--paper-raised);
+    color: var(--ink);
+    padding: 10px 12px;
+    font-size: 14.5px;
+    font-family: 'Fraunces', Georgia, serif;
+    resize: vertical;
+  }
+
+  textarea:focus, input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .mono-input {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 13px;
+  }
+
+  .prompt-input {
+    min-height: 64px;
+  }
+
+  .loader-toggle {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .loader-body {
+    margin-top: 14px;
+  }
+
+  .loader-body textarea {
+    min-height: 120px;
+    margin-bottom: 12px;
+  }
+
+  .response-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+
+  @media (max-width: 880px) {
+    .response-grid { grid-template-columns: 1fr; }
+  }
+
+  .editor-pane { display: flex; flex-direction: column; }
+
+  .response-textarea {
+    min-height: 280px;
+    flex: 1;
+  }
+
+  .preview-pane {
+    min-height: 280px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--paper-raised);
+    padding: 14px 16px;
+    overflow: auto;
+    font-size: 15px;
+  }
+
+  .preview-pane p:first-child { margin-top: 0; }
+  .preview-pane code {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    background: var(--accent-soft);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.88em;
+  }
+  .preview-pane pre code {
+    display: block;
+    padding: 10px 12px;
+    overflow-x: auto;
+  }
+
+  .btn {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 13.5px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    padding: 9px 16px;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, filter 0.12s ease;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn-primary:hover { filter: brightness(0.88); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn-ghost:hover { background: var(--accent-soft); }
+
+  .btn-danger {
+    background: var(--rust);
+    color: #fff;
+    border-color: var(--rust);
+    font-size: 13px;
+    padding: 7px 14px;
+  }
+  .btn-danger:hover { filter: brightness(0.88); }
+
+  .btn-danger-ghost {
+    background: transparent;
+    color: var(--rust);
+    border-color: var(--rust);
+    font-size: 12.5px;
+    padding: 6px 12px;
+  }
+  .btn-danger-ghost:hover { background: var(--rust-soft); }
+
+  .btn-link {
+    background: transparent;
+    color: var(--accent);
+    border: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-size: 13px;
+    padding: 4px 0;
+    align-self: flex-start;
+  }
+
+  .copy-url-btn { margin-top: 18px; }
+
+  .floating-quote-btn {
+    position: fixed;
+    transform: translate(-50%, -130%);
+    background: var(--ink);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 7px 13px;
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 12.5px;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+    z-index: 50;
+  }
+  .floating-quote-btn:hover { background: var(--accent-dark); }
+
+  .citations-table {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
+  .table-row {
+    display: grid;
+    grid-template-columns: 44px 1.4fr 1.6fr 110px;
+    gap: 14px;
+    align-items: start;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-row:last-child { border-bottom: none; }
+  .table-row:nth-child(even):not(.table-head) { background: rgba(31, 111, 99, 0.035); }
+
+  .table-head {
+    background: var(--accent-soft);
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-dark);
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .row-index {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 13px;
+    color: var(--ink-soft);
+    padding-top: 8px;
+  }
+
+  .quote-input {
+    min-height: 70px;
+    font-size: 14px;
+  }
+
+  .urls-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .url-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .url-input { flex: 1; }
+
+  .action-cell {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+  }
+
+  ::placeholder { color: #a59f8f; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useRef, useEffect } = React;
+
+const SAMPLE_INPUT = JSON.stringify([
+  {
+    quota: "Red Nose Day is a fundraising event organized by Comic Relief.",
+    urls: [{ url: "https://www.comicrelief.com/rednoseday/" }]
+  },
+  {
+    quota: "In the UK: Red Nose Day is usually held in March...",
+    urls: [
+      { url: "https://en.wikipedia.org/wiki/Comic_Relief#2026_event" },
+      { url: "https://www.awarenessdays.com/awareness-days-calendar/comic-relief-red-nose-day/" }
+    ]
+  }
+], null, 2);
+
+function App() {
+  const [theme, setTheme] = useState("antique");
+  const [showHelp, setShowHelp] = useState(false);
+  const [showLoader, setShowLoader] = useState(true);
+  const [jsonInput, setJsonInput] = useState(SAMPLE_INPUT);
+  const [loadError, setLoadError] = useState("");
+
+  const [prompt, setPrompt] = useState("");
+  const [response, setResponse] = useState("");
+  const [citations, setCitations] = useState([]);
+
+  const [selection, setSelection] = useState(null);
+  const [copiedResponse, setCopiedResponse] = useState(false);
+  const [copiedUrls, setCopiedUrls] = useState(false);
+
+  const textareaRef = useRef(null);
+  const previewRef = useRef(null);
+
+  function handleLoadJSON() {
+    try {
+      let urlArray = JSON.parse(jsonInput);
+      if (typeof urlArray === "string") {
+        urlArray = JSON.parse(urlArray);
+      }
+      if (!Array.isArray(urlArray)) {
+        throw new Error("expected a JSON array of citation objects");
+      }
+      setCitations(urlArray.map(c => ({
+        quota: c.quota || "",
+        urls: (c.urls || []).map(u => ({ url: u.url || "" }))
+      })));
+      setLoadError("");
+      setShowLoader(false);
+    } catch (e) {
+      setLoadError("Could not parse that JSON: " + e.message);
+    }
+  }
+
+  function handleMouseUp(e) {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    if (start !== end) {
+      const text = ta.value.substring(start, end).trim();
+      if (text) {
+        setSelection({ text: text, x: e.clientX, y: e.clientY });
+        return;
+      }
+    }
+    setSelection(null);
+  }
+
+  function handleAddAsQuote() {
+    if (!selection) return;
+    setCitations(prev => {
+      const idx = prev.findIndex(c => c.quota.trim() === "");
+      if (idx !== -1) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], quota: selection.text };
+        return next;
+      }
+      return [...prev, { quota: selection.text, urls: [{ url: "" }] }];
+    });
+    setSelection(null);
+  }
+
+  function addRow() {
+    setCitations(prev => [...prev, { quota: "", urls: [{ url: "" }] }]);
+  }
+
+  function deleteRow(rowIndex) {
+    setCitations(prev => prev.filter((_, i) => i !== rowIndex));
+  }
+
+  function updateQuote(rowIndex, value) {
+    setCitations(prev => prev.map((c, i) => i === rowIndex ? { ...c, quota: value } : c));
+  }
+
+  function addUrl(rowIndex) {
+    setCitations(prev => prev.map((c, i) => {
+      if (i !== rowIndex || c.urls.length >= 2) return c;
+      return { ...c, urls: [...c.urls, { url: "" }] };
+    }));
+  }
+
+  function deleteUrl(rowIndex, urlIndex) {
+    setCitations(prev => prev.map((c, i) => {
+      if (i !== rowIndex) return c;
+      return { ...c, urls: c.urls.filter((_, j) => j !== urlIndex) };
+    }));
+  }
+
+  function updateUrl(rowIndex, urlIndex, value) {
+    setCitations(prev => prev.map((c, i) => {
+      if (i !== rowIndex) return c;
+      return { ...c, urls: c.urls.map((u, j) => j === urlIndex ? { url: value } : u) };
+    }));
+  }
+
+  function copyResponse() {
+    navigator.clipboard.writeText(response);
+    setCopiedResponse(true);
+    setTimeout(() => setCopiedResponse(false), 1500);
+  }
+
+  function copyUrls() {
+    const payload = citations.map(c => ({
+      quota: c.quota,
+      urls: c.urls.map(u => ({ url: u.url }))
+    }));
+    navigator.clipboard.writeText(JSON.stringify(payload));
+    setCopiedUrls(true);
+    setTimeout(() => setCopiedUrls(false), 1500);
+  }
+
+  useEffect(() => {
+    if (!previewRef.current) return;
+    const html = marked.parse(response || "");
+    previewRef.current.innerHTML = DOMPurify.sanitize(html);
+    if (window.renderMathInElement) {
+      window.renderMathInElement(previewRef.current, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  }, [response]);
+
+  const themes = ["light", "dark", "antique"];
+
+  return (
+    <div className="app-shell" data-theme={theme}>
+    <div className="app">
+      <header className="app-header">
+        <div>
+          <h1>Response URL Editor</h1>
+          <p className="subtitle">Edit the prompt, markdown response, and source citations, then copy the result back out.</p>
+        </div>
+        <div className="header-controls">
+          <div className="theme-switcher">
+            {themes.map(t => (
+              <button
+                key={t}
+                className={"theme-btn" + (theme === t ? " active" : "")}
+                onClick={() => setTheme(t)}
+              >
+                {t.charAt(0).toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </div>
+          <button className="help-link" onClick={() => setShowHelp(true)}>How to Use →</button>
+        </div>
+      </header>
+
+      {showHelp && (
+        <div className="sidebar-overlay" onClick={() => setShowHelp(false)}>
+          <aside className="sidebar" onClick={e => e.stopPropagation()}>
+            <div className="sidebar-head">
+              <h2>How to Use</h2>
+              <button className="sidebar-close" onClick={() => setShowHelp(false)} aria-label="Close">×</button>
+            </div>
+            <div className="sidebar-body">
+              <h3>1. Load your citations</h3>
+              <p>
+                Paste a JSON array of citation objects — <code>[{"{"}"quota": "...", "urls": [{"{"}"url": "..."{"}"}]{"}"}]</code> —
+                into the loader box and click <strong>Load Citations</strong>. This fills in the Source URLs table below.
+                Collapse the loader once you're done; it stays out of the way.
+              </p>
+
+              <h3>2. Add the prompt &amp; response</h3>
+              <p>
+                The Prompt and Response fields are plain paste-in areas — copy text in from wherever it lives
+                and drop it straight in. No JSON wrapping required.
+              </p>
+
+              <h3>3. Write &amp; preview the response</h3>
+              <p>
+                Type or paste markdown into the left editor pane, including optional KaTeX
+                like <code>$x^2$</code> or <code>$$\sum_{"{"}i=1{"}"}^n$$</code>. The right pane renders
+                a live preview as you type — no button needed.
+              </p>
+
+              <h3>4. Highlight to add a quote</h3>
+              <p>
+                Select any text in the response editor and a <strong>"+ Add as Quote"</strong> button appears
+                near your cursor. Click it to drop that text into an empty citation row, or create a new
+                row if none are empty.
+              </p>
+
+              <h3>5. Manage source URLs</h3>
+              <p>
+                Each row holds a quote and up to two URLs. Use <strong>+ Add URL</strong> / <strong>Delete URL</strong> to
+                manage links, <strong>+ Add Quote</strong> (top-right of the section) to start a new row, and the
+                red <strong>Delete</strong> button to remove a row entirely.
+              </p>
+
+              <h3>6. Copy your results</h3>
+              <p>
+                <strong>Copy Response</strong> copies the raw markdown string. <strong>Copy URL JSON</strong> serialises
+                the citation table back into the original stringified-array format. Both buttons briefly
+                show "Copied!" once the clipboard write succeeds.
+              </p>
+
+              <h3>7. Switch viewer styles</h3>
+              <p>
+                Use the Light / Dark / Antique buttons above to change the interface's palette at any
+                time — your content stays exactly as you left it.
+              </p>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <section className="card">
+        <button className="loader-toggle" onClick={() => setShowLoader(s => !s)}>
+          {showLoader ? "Hide URL JSON loader" : "Load URL JSON"}
+        </button>
+        {showLoader && (
+          <div className="loader-body">
+            <p style={{ color: "var(--ink-soft)", fontSize: 13, margin: "0 0 10px" }}>
+              Paste just the citations array — e.g. <code className="mono-input" style={{ padding: "1px 5px", borderRadius: 3 }}>[{"{"}"quota": "...", "urls": [{"{"}"url": "..."{"}"}]{"}"}]</code>. Prompt and response below are plain paste-in fields.
+            </p>
+            <textarea
+              className="mono-input"
+              value={jsonInput}
+              onChange={e => setJsonInput(e.target.value)}
+              placeholder='Paste the citations JSON array here, e.g. [{"quota": "...", "urls": [{"url": "..."}]}]'
+            />
+            <button className="btn btn-primary" onClick={handleLoadJSON}>Load Citations</button>
+            {loadError && <p style={{ color: "var(--rust)", fontSize: 13, marginTop: 10 }}>{loadError}</p>}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <span className="field-label">Prompt</span>
+        <textarea
+          className="prompt-input"
+          value={prompt}
+          onChange={e => setPrompt(e.target.value)}
+          placeholder="Paste or type the prompt here..."
+        />
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <h2>Response</h2>
+          <button className="btn btn-primary" onClick={copyResponse}>
+            {copiedResponse ? "Copied!" : "Copy Response"}
+          </button>
+        </div>
+        <div className="response-grid">
+          <div className="editor-pane">
+            <span className="pane-label">Markdown / KaTeX</span>
+            <textarea
+              ref={textareaRef}
+              className="mono-input response-textarea"
+              value={response}
+              onChange={e => setResponse(e.target.value)}
+              onMouseUp={handleMouseUp}
+              placeholder="Type or paste markdown here. Use $...$ or $$...$$ for KaTeX math."
+            />
+          </div>
+          <div className="editor-pane">
+            <span className="pane-label">Live Preview</span>
+            <div ref={previewRef} className="preview-pane" />
+          </div>
+        </div>
+      </section>
+
+      {selection && (
+        <button
+          className="floating-quote-btn"
+          style={{ top: selection.y, left: selection.x }}
+          onMouseDown={e => e.preventDefault()}
+          onClick={handleAddAsQuote}
+        >
+          + Add as Quote
+        </button>
+      )}
+
+      <section className="card">
+        <div className="section-head">
+          <h2>Source URLs</h2>
+          <button className="btn btn-ghost" onClick={addRow}>+ Add Quote</button>
+        </div>
+
+        <div className="citations-table">
+          <div className="table-row table-head">
+            <span>#</span>
+            <span>Quote</span>
+            <span>URLs</span>
+            <span>Action</span>
+          </div>
+          {citations.map((c, i) => (
+            <div className="table-row" key={i}>
+              <span className="row-index">{i + 1}</span>
+              <textarea
+                className="quote-input"
+                placeholder="Highlight text in the response editor, or type here..."
+                value={c.quota}
+                onChange={e => updateQuote(i, e.target.value)}
+              />
+              <div className="urls-cell">
+                {c.urls.map((u, j) => (
+                  <div className="url-row" key={j}>
+                    <input
+                      type="text"
+                      className="mono-input url-input"
+                      placeholder="https://..."
+                      value={u.url}
+                      onChange={e => updateUrl(i, j, e.target.value)}
+                    />
+                    <button className="btn btn-danger-ghost" onClick={() => deleteUrl(i, j)}>Delete URL</button>
+                  </div>
+                ))}
+                {c.urls.length < 2 && (
+                  <button className="btn btn-link" onClick={() => addUrl(i)}>+ Add URL</button>
+                )}
+              </div>
+              <div className="action-cell">
+                <button className="btn btn-danger" onClick={() => deleteRow(i)}>Delete</button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <button className="btn btn-primary copy-url-btn" onClick={copyUrls}>
+          {copiedUrls ? "Copied!" : "Copy URL JSON"}
+        </button>
+      </section>
+    </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
